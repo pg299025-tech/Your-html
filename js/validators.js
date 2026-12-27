@@ -17,11 +17,22 @@ export async function prepareIconBlob(file) {
     img.src = bitmapUrl;
     await img.decode();
 
-    const canvas = document.createElement("canvas");
-    canvas.width = 96;
-    canvas.height = 96;
+        const canvas = document.createElement("canvas");
+    canvas.width = 480;
+    canvas.height = 300;
     const ctx = canvas.getContext("2d");
-    ctx.drawImage(img, 0, 0, 96, 96);
+
+    const targetRatio = canvas.width / canvas.height;
+    const srcRatio = img.width / img.height;
+    let sx = 0, sy = 0, sw = img.width, sh = img.height;
+    if (srcRatio > targetRatio) {
+      sw = img.height * targetRatio;
+      sx = (img.width - sw) / 2;
+    } else {
+      sh = img.width / targetRatio;
+      sy = (img.height - sh) / 2;
+    }
+    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
 
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.82));
     if (!blob) {
