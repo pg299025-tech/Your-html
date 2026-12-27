@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Cartridge Forge · Studio</title>
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand-group">
+        <button id="nav-back" type="button">BACK</button>
+        <button id="nav-home" type="button">HOME</button>
+        <strong id="nav-title">CREATE GAME</strong>
+      </div>
+      <div class="hdr-actions">
+        <a id="nav-profile" href="./profile.html" class="btn">PROFILE</a>
+        <button id="nav-auth" type="button">SIGN IN</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <div class="panel">
+        <h2 id="s-heading" style="color:#f5e5ba;font-size:16px;">CREATE GAME</h2>
+        <div id="s-error" class="error-box hidden"></div>
+
+        <div class="grid-2">
+          <label id="s-template-wrap">TEMPLATE <select id="s-template"></select></label>
+          <label>GAME TITLE <input id="s-title" type="text" maxlength="80" placeholder="e.g. Hallway Flare" /></label>
+        </div>
+
+        <div class="grid-2">
+          <label>TAG / CONTROLS <input id="s-tag" type="text" maxlength="80" placeholder="e.g. Canvas · Tap to survive" /></label>
+          <label>
+            <span id="s-icon-label">GAME ICON (REQUIRED, &lt;= 100 KB)</span>
+            <input id="s-icon-file" type="file" accept="image/png,image/jpeg,image/webp" />
+          </label>
+        </div>
+
+        <label>CREATOR HANDLE <input id="s-creator" type="text" maxlength="32" placeholder="e.g. player_one" /></label>
+
+        <label>
+          HTML CODE (&lt;= 500 KB · reports score via window.parent.postMessage({ type: "RECORD", score }, "*"))
+          <textarea id="s-html" spellcheck="false"></textarea>
+        </label>
+
+        <div class="row">
+          <button id="s-submit" class="primary" type="button">PUBLISH GAME</button>
+          <span id="s-status" class="status-note"></span>
+        </div>
+      </div>
+    </main>
+  </div>
+
+<script type="module">
+import {
+  supabase,
+  mountChrome,
+  requireAuth,
+  isGameOwner,
+  storagePathFromUrl,
+} from "./js/supabase.js";
+import { prepareIconBlob, validateGamePayload } from "./js/validators.js";
+
+const TEMPLATES = [
+  {
+    name: "Flare Reflex (Canvas)",
+    title: "Flare Reflex",
+    tag: "Tap / Space before red peaks",
+    html: `<!doctype html><html><body style="margin:0;background:#050507;color:#e6dec5;font-family:monospace;overflow:hidden;"><canvas id="c"></canvas><script>const c=document.getElementById("c"),ctx=c.getContext("2d");let w,h,t=0,s=0,b=0,f=0;function r(){w=c.width=innerWidth;h=c.height=innerHeight}addEventListener("resize",r);r();function hit(){const ring=Math.abs(Math.sin(t*2.2));if(ring<0.32){s++;b=Math.max(b,s);f=1;parent.postMessage({type:"RECORD",score:b},"*")}else{s=0;f=-0.6}}addEventListener("pointerdown",hit);addEventListener("keydown",e=>{if(e.code==="Space")hit()});function loop(){t+=0.016;f*=0.92;ctx.fillStyle=f>0?\`rgba(220,170,70,\${f*0.25})\`:f<0?\`rgba(160,20,20,\${-f*0.35})\`:"#050507";ctx.fillRect(0,0,w,h);ctx.strokeStyle="#f2dfb0";ctx.lineWidth=4;ctx.beginPath();ctx.arc(w/2,h/2,30+Math.abs(Math.sin(t*2.2))*Math.min(w,h)*0.32,0,Math.PI*2);ctx.stroke();ctx.fillStyle="#e6dec5";ctx.font="16px monospace";ctx.fillText(\`STREAK:\${s} BEST:\${b}\`,16,28);requestAnimationFrame(loop)}loop();<\/script></body></html>`,
+  },
+  {
+    name: "Blank HTML Shell",
+    title: "Untitled Micro Game",
+    tag: "Custom HTML",
+    html: `<!doctype html><html><body style="margin:0;background:#09090b;color:#e6dec5;font-family:monospace;display:grid;place-items:center;height:100vh;"><button onclick="parent.postMessage({type:'RECORD',score:1},'*')">SEND RECORD +1</button></body></html>`,
+  },
+];
+
+const params = new URLSearchParams(window.location.search);
+const editId = params.get("id");
+
+const errorBox = document.getElementById("s-error");
+const statusEl = document.getElementById("s-status");
+const headingEl = document.getElementById("s-heading");
+const submitBtn = document.getElementById("s-submit");
+const templateWrap = document.getElementById("s-template-wrap");
+const templateSel = document.getElementById("s-template");
+const titleInput = document.getElementById("s-title");
+const tagInput = document.getElementById("s-tag");
+const creatorInput = document.getElementById("s-creator");
+const iconInput = document.getElementById("s-icon-file");
+const iconLabel = document.getElementById("s-icon-label");
+const htmlInput = document.getElementById("s-html");
+
+let currentUser = null;
+let editingGame = null;
+let pendingIconBlob = null;
+
+function showErrors(list) {
+  if (!list || !list.length) {
+    errorBox.textContent = "";
+    errorBox.classList.add("hidden");
+    return;
+  }
+  errorBox.textContent = Array.isArray(list) ? list.join("\n") : String(list);
+  errorBox.classList.remove("hidden");
+}
+
+TEMPLATES.forEach((t, i) => {
+  const opt = document.createElement("option");
+  opt.value = i;
+  opt.textContent = t.name;
+  templateSel.appendChild(opt);
+});
+
+function applyTemplate() {
+  const t = TEMPLATES[Number(templateSel.value)] || TEMPLATES[0];
+  titleInput.value = t.title;
+  tagInput.value = t.tag;
+  htmlInput.value = t.html;
+}
+templateSel.onchange = applyTemplate;
+
+iconInput.onchange = async (e) => {
+  pendingIconBlob = null;
+  showErrors([]);
+  const file = e.target.files[0];
+  if (!file) return;
+  const res = await prepareIconBlob(file);
+  if (!res.ok) {
+    showErrors([res.error]);
+    e.target.value = "";
+    return;
+  }
+  pendingIconBlob = res.blob;
+  statusEl.textContent = "Icon ready.";
+};
+
+async function initMode() {
+  if (!currentUser) {
+    requireAuth((user) => {
+      currentUser = user;
+      initMode();
+    }, "Sign in to create or edit games.");
+    return;
+  }
+
+  if (!editId) {
+    headingEl.textContent = "CREATE GAME";
+    document.getElementById("nav-title").textContent = "CREATE GAME";
+    submitBtn.textContent = "PUBLISH GAME";
+    templateWrap.classList.remove("hidden");
+    creatorInput.value = currentUser.email?.split("@")[0] || "creator";
+    applyTemplate();
+    return;
+  }
+
+  // Edit mode
+  headingEl.textContent = "EDIT GAME";
+  document.getElementById("nav-title").textContent = "EDIT GAME";
+  submitBtn.textContent = "SAVE CHANGES";
+  iconLabel.textContent = "REPLACE GAME ICON (OPTIONAL, <= 100 KB)";
+  templateWrap.classList.add("hidden");
+
+  const { data, error } = await supabase.from("games").select("*").eq("id", editId).single();
+  if (error || !data) {
+    showErrors([error?.message || "Game not found."]);
+    submitBtn.disabled = true;
+    return;
+  }
+  if (!isGameOwner(currentUser, data)) {
+    showErrors(["You can only edit games that you created."]);
+    submitBtn.disabled = true;
+    return;
+  }
+
+  editingGame = data;
+  titleInput.value = data.title || "";
+  tagInput.value = data.tag || "";
+  creatorInput.value = data.creator || "";
+  try {
+    htmlInput.value = data.html_url ? await (await fetch(data.html_url)).text() : "";
+  } catch (_) {
+    showErrors(["Could not load existing game HTML."]);
+  }
+}
+
+submitBtn.onclick = async () => {
+  showErrors([]);
+  statusEl.textContent = "";
+
+  if (!currentUser) {
+    requireAuth((user) => { currentUser = user; });
+    return;
+  }
+
+  const title = titleInput.value.trim();
+  const tag = tagInput.value.trim();
+  const creator = (creatorInput.value || "creator").trim().slice(0, 32);
+  const html = htmlInput.value;
+  const hasIcon = Boolean(pendingIconBlob || editingGame?.icon_url);
+
+  const check = validateGamePayload({
+    title,
+    tag,
+    html,
+    hasIcon,
+    isEditing: Boolean(editingGame),
+  });
+  if (!check.ok) {
+    showErrors(check.errors);
+    return;
+  }
+
+  submitBtn.disabled = true;
+  statusEl.textContent = editingGame ? "Saving changes..." : "Publishing...";
+  const stamp = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  const htmlBlob = new Blob([html], { type: "text/html" });
+
+  try {
+    if (editingGame) {
+      let iconUrl = editingGame.icon_url || "";
+      if (pendingIconBlob) {
+        const iconPath = storagePathFromUrl(editingGame.icon_url, "game-icons") || `${stamp}.jpg`;
+        const upIcon = await supabase.storage
+          .from("game-icons")
+          .upload(iconPath, pendingIconBlob, { contentType: "image/jpeg", upsert: true });
+        if (upIcon.error) throw upIcon.error;
+        iconUrl = `${supabase.storage.from("game-icons").getPublicUrl(iconPath).data.publicUrl}?v=${Date.now()}`;
+      }
+
+      const htmlPath = storagePathFromUrl(editingGame.html_url, "game-html") || `${stamp}.html`;
+      const upHtml = await supabase.storage
+        .from("game-html")
+        .upload(htmlPath, htmlBlob, { contentType: "text/html", upsert: true });
+      if (upHtml.error) throw upHtml.error;
+      const htmlUrl = `${supabase.storage.from("game-html").getPublicUrl(htmlPath).data.publicUrl}?v=${Date.now()}`;
+
+      const { error } = await supabase
+        .from("games")
+        .update({ title, tag, creator, icon_url: iconUrl, html_url: htmlUrl })
+        .eq("id", editingGame.id);
+      if (error) throw error;
+
+      window.location.href = `./game.html?id=${encodeURIComponent(editingGame.id)}`;
+      return;
+    }
+
+    // Create new game
+    const iconPath = `${stamp}.jpg`;
+    const upIcon = await supabase.storage
+      .from("game-icons")
+      .upload(iconPath, pendingIconBlob, { contentType: "image/jpeg" });
+    if (upIcon.error) throw upIcon.error;
+    const iconUrl = supabase.storage.from("game-icons").getPublicUrl(iconPath).data.publicUrl;
+
+    const htmlPath = `${stamp}.html`;
+    const upHtml = await supabase.storage
+      .from("game-html")
+      .upload(htmlPath, htmlBlob, { contentType: "text/html" });
+    if (upHtml.error) throw upHtml.error;
+    const htmlUrl = supabase.storage.from("game-html").getPublicUrl(htmlPath).data.publicUrl;
+
+    const { data, error } = await supabase
+      .from("games")
+      .insert({
+        title,
+        tag,
+        creator,
+        icon_url: iconUrl,
+        html_url: htmlUrl,
+        owner_id: currentUser.id,
+      })
+      .select()
+      .single();
+    if (error) throw error;
+
+    window.location.href = `./game.html?id=${encodeURIComponent(data.id)}`;
+  } catch (err) {
+    showErrors([err?.message || "Upload failed."]);
+    statusEl.textContent = "";
+    submitBtn.disabled = false;
+  }
+};
+
+currentUser = await mountChrome({
+  title: editId ? "EDIT GAME" : "CREATE GAME",
+  showBack: true,
+  onAuthChange: (user) => {
+    currentUser = user;
+    if (!editingGame) initMode();
+  },
+});
+
+await initMode();
+</script>
+</body>
+</html>
