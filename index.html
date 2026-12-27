@@ -14,6 +14,7 @@
     button { background: #141419; color: #e6dec5; border: 1px solid #3a3527; padding: 7px 11px; font-family: monospace; font-size: 12px; cursor: pointer; }
     button:hover { border-color: #c89d54; }
     button.primary { background: #2b200e; border-color: #c89d54; color: #ffe8b5; }
+    button.danger { background: #240f0f; border-color: #8c3535; color: #f5b5b5; }
     #plus-btn { width: 34px; height: 34px; padding: 0; font-size: 18px; line-height: 1; display: grid; place-items: center; }
     #feed-view { padding: 16px; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; align-content: start; }
     .card { background: #0e0e13; border: 1px solid #26241d; padding: 12px; display: flex; flex-direction: column; gap: 10px; cursor: pointer; }
@@ -30,9 +31,10 @@
     .detail-head { display: flex; gap: 14px; align-items: center; }
     .detail-head .icon-box { width: 68px; height: 68px; }
     .row { display: flex; flex-wrap: wrap; gap: 8px; }
-    #builder-modal { display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.86); z-index: 25; padding: 16px; overflow-y: auto; }
-    #builder-modal.open { display: flex; justify-content: center; align-items: flex-start; }
+    .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.86); z-index: 25; padding: 16px; overflow-y: auto; }
+    .modal-bg.open { display: flex; justify-content: center; align-items: flex-start; }
     .panel { width: 100%; max-width: 780px; background: #0d0d12; border: 1px solid #3c3626; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+    .panel.narrow { max-width: 380px; margin-top: 40px; }
     label { font-size: 11px; color: #c7be9f; display: flex; flex-direction: column; gap: 4px; }
     input, select, textarea { width: 100%; background: #060608; color: #ece5cf; border: 1px solid #2e2b22; padding: 8px; font-family: monospace; font-size: 12px; }
     textarea { min-height: 240px; resize: vertical; line-height: 1.4; }
@@ -55,8 +57,7 @@
       </div>
       <div class="hdr-actions">
         <button id="refresh-btn" type="button">SYNC</button>
-        <button id="import-btn" type="button">IMPORT</button>
-        <input id="import-file" type="file" accept=".json,.html" class="hidden" />
+        <button id="auth-btn" type="button">SIGN IN</button>
         <button id="plus-btn" class="primary" type="button" title="New HTML Game">+</button>
       </div>
     </header>
@@ -75,20 +76,39 @@
       <div class="row">
         <button id="d-play-norm" class="primary" type="button">PLAY (NORMAL)</button>
         <button id="d-play-full" type="button">PLAY (FULL SCREEN)</button>
-        <button id="d-export" type="button">EXPORT .JSON</button>
+        <button id="d-edit" class="hidden" type="button">EDIT</button>
+        <button id="d-delete" class="danger hidden" type="button">DELETE</button>
         <button id="d-back" type="button">BACK TO FEED</button>
       </div>
     </section>
   </div>
 
-  <div id="builder-modal">
+  <!-- Auth Modal -->
+  <div id="auth-modal" class="modal-bg">
+    <div class="panel narrow">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong style="color:#f3dfb0;">ACCOUNT</strong>
+        <button id="a-close" type="button">CLOSE</button>
+      </div>
+      <div id="a-status" style="font-size:11px;color:#e2be76;"></div>
+      <label>EMAIL <input id="a-email" type="email" placeholder="you@example.com" /></label>
+      <label>PASSWORD <input id="a-pass" type="password" placeholder="Min 6 characters" /></label>
+      <div class="row">
+        <button id="a-signin" class="primary" type="button">SIGN IN</button>
+        <button id="a-signup" type="button">CREATE ACCOUNT</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Builder / Editor Modal -->
+  <div id="builder-modal" class="modal-bg">
     <div class="panel">
       <div style="display:flex;justify-content:space-between;align-items:center;">
-        <strong style="color:#f3dfb0;">PUBLISH HTML GAME</strong>
+        <strong id="b-heading" style="color:#f3dfb0;">PUBLISH HTML GAME</strong>
         <button id="b-close" type="button">CLOSE</button>
       </div>
       <div class="grid-2">
-        <label>TEMPLATE <select id="b-template"></select></label>
+        <label id="b-template-wrap">TEMPLATE <select id="b-template"></select></label>
         <label>GAME TITLE <input id="b-title" type="text" maxlength="80" placeholder="e.g. Hallway Flare" /></label>
       </div>
       <div class="grid-2">
@@ -104,11 +124,12 @@
       </label>
       <div class="row">
         <button id="b-save" class="primary" type="button">PUBLISH TO FEED</button>
-        <button id="b-save-run" type="button">PUBLISH & RUN</button>
+        <button id="b-save-run" type="button">SAVE & RUN</button>
       </div>
     </div>
   </div>
 
+  <!-- Runner View -->
   <div id="runner-view">
     <div id="runner-bar">
       <span id="r-title">RUNNING</span>
@@ -128,12 +149,11 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 // Fill these two values from Supabase -> Project Settings -> API Keys (publishable/anon key only).
 const SUPABASE_URL = "https://phmjgvwypjesqjkvfbfu.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_d0lYJkxF-6cCxjEYctAD1g_qsSTE6P4";
-
 const MAX_HTML_BYTES = 500 * 1024;
 const MAX_ICON_BYTES = 100 * 1024;
 const RECORDS_KEY = "cartridge_records_v1";
 
-const supabase = (SUPABASE_URL && SUPABASE_ANON_KEY)
+const supabase = (SUPABASE_URL && SUPABASE_ANON_KEY && !SUPABASE_ANON_KEY.startsWith("YOUR_"))
   ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
   : null;
 
@@ -152,15 +172,19 @@ const TEMPLATES = [
   }
 ];
 
+let currentUser = null;
 let games = [];
 const htmlCache = new Map();
 let selectedId = null;
+let editingGame = null;
 let pendingIconBlob = null;
 let activeRunId = null;
 
 const feedView = document.getElementById("feed-view");
 const detailView = document.getElementById("detail-view");
 const feedCount = document.getElementById("feed-count");
+const authBtn = document.getElementById("auth-btn");
+const authModal = document.getElementById("auth-modal");
 const builderModal = document.getElementById("builder-modal");
 const runnerView = document.getElementById("runner-view");
 const runnerFrame = document.getElementById("runner-frame");
@@ -173,9 +197,7 @@ function saveRecord(id, score) {
   if (score > (rec[id] ?? 0)) { rec[id] = score; localStorage.setItem(RECORDS_KEY, JSON.stringify(rec)); }
   return rec[id] ?? 0;
 }
-function safeIconUrl(url) {
-  return /^https:\/\//i.test(url || "") ? url : "";
-}
+function safeIconUrl(url) { return /^https:\/\//i.test(url || "") ? url : ""; }
 function escapeHtml(s) {
   return String(s || "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 }
@@ -184,13 +206,30 @@ function iconHtml(game) {
   if (safe) return `<img src="${escapeHtml(safe)}" alt="" />`;
   return escapeHtml((game.title || "?").slice(0, 2).toUpperCase());
 }
+function storagePathFromUrl(url, bucket) {
+  const marker = `/storage/v1/object/public/${bucket}/`;
+  const idx = (url || "").indexOf(marker);
+  return idx >= 0 ? url.slice(idx + marker.length).split("?")[0] : null;
+}
+
+function updateAuthUI() {
+  authBtn.textContent = currentUser ? "SIGN OUT" : "SIGN IN";
+  if (detailView.classList.contains("open") && selectedId) openDetail(selectedId);
+}
+
+async function initAuth() {
+  if (!supabase) return;
+  const { data } = await supabase.auth.getSession();
+  currentUser = data?.session?.user || null;
+  updateAuthUI();
+  supabase.auth.onAuthStateChange((_event, session) => {
+    currentUser = session?.user || null;
+    updateAuthUI();
+  });
+}
 
 async function fetchFeed() {
-  if (!supabase) {
-    games = TEMPLATES.map((t, i) => ({ id: `local-${i}`, title: t.title, tag: t.tag, creator: "template", icon_url: "", html_url: "", plays: 0, _inlineHtml: t.html }));
-    renderFeed();
-    return;
-  }
+  if (!supabase) { feedCount.textContent = "NO KEYS"; return; }
   const { data, error } = await supabase.from("games").select("*").eq("approved", true).order("created_at", { ascending: false }).limit(60);
   if (error) { feedCount.textContent = "SYNC ERR"; return; }
   games = data || [];
@@ -234,6 +273,9 @@ function openDetail(id) {
   document.getElementById("d-title").textContent = g.title;
   document.getElementById("d-tag").textContent = `${g.tag || "HTML Game"} · by ${g.creator || "anon"} · ${g.plays ?? 0} plays`;
   document.getElementById("d-record").textContent = `YOUR RECORD: ${loadRecords()[g.id] ?? 0}`;
+  const isOwner = Boolean(currentUser && g.owner_id && g.owner_id === currentUser.id);
+  document.getElementById("d-edit").classList.toggle("hidden", !isOwner);
+  document.getElementById("d-delete").classList.toggle("hidden", !isOwner);
 }
 
 const bTemplate = document.getElementById("b-template");
@@ -266,16 +308,67 @@ document.getElementById("b-icon-file").onchange = async (e) => {
   pendingIconBlob = blob;
 };
 
-async function publishGame(htmlOverride = null, titleOverride = null, tagOverride = null) {
-  if (!supabase) { alert("Add SUPABASE_URL and SUPABASE_ANON_KEY first."); return null; }
-  const title = (titleOverride ?? document.getElementById("b-title").value).trim() || "Untitled Game";
-  const tag = (tagOverride ?? document.getElementById("b-tag").value).trim() || "HTML Game";
+async function openEditor(game) {
+  if (!currentUser) { authModal.classList.add("open"); return; }
+  editingGame = game;
+  pendingIconBlob = null;
+  document.getElementById("b-icon-file").value = "";
+  document.getElementById("b-heading").textContent = game ? "EDIT GAME" : "PUBLISH HTML GAME";
+  document.getElementById("b-save").textContent = game ? "SAVE CHANGES" : "PUBLISH TO FEED";
+  document.getElementById("b-template-wrap").classList.toggle("hidden", Boolean(game));
+  if (game) {
+    document.getElementById("b-title").value = game.title || "";
+    document.getElementById("b-tag").value = game.tag || "";
+    document.getElementById("b-creator").value = game.creator || "";
+    let html = htmlCache.get(game.id);
+    if (!html && game.html_url) {
+      html = await (await fetch(game.html_url)).text();
+      htmlCache.set(game.id, html);
+    }
+    document.getElementById("b-html").value = html || "";
+  } else {
+    document.getElementById("b-creator").value = currentUser.email?.split("@")[0] || "creator";
+    applyTemplate();
+  }
+  builderModal.classList.add("open");
+}
+
+async function saveGame() {
+  if (!supabase || !currentUser) { authModal.classList.add("open"); return null; }
+  const title = document.getElementById("b-title").value.trim() || "Untitled Game";
+  const tag = document.getElementById("b-tag").value.trim() || "HTML Game";
   const creator = (document.getElementById("b-creator").value || "anon").trim().slice(0, 32);
-  const html = htmlOverride ?? document.getElementById("b-html").value;
+  const html = document.getElementById("b-html").value;
   const htmlBlob = new Blob([html], { type: "text/html" });
   if (htmlBlob.size > MAX_HTML_BYTES) { alert("HTML exceeds 500 KB limit."); return null; }
 
   const stamp = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+
+  if (editingGame) {
+    let iconUrl = editingGame.icon_url || "";
+    if (pendingIconBlob) {
+      const iconPath = storagePathFromUrl(editingGame.icon_url, "game-icons") || `${stamp}.jpg`;
+      const upIcon = await supabase.storage.from("game-icons").upload(iconPath, pendingIconBlob, { contentType: "image/jpeg", upsert: true });
+      if (upIcon.error) { alert(upIcon.error.message); return null; }
+      iconUrl = supabase.storage.from("game-icons").getPublicUrl(iconPath).data.publicUrl + `?v=${Date.now()}`;
+    }
+    const htmlPath = storagePathFromUrl(editingGame.html_url, "game-html") || `${stamp}.html`;
+    const upHtml = await supabase.storage.from("game-html").upload(htmlPath, htmlBlob, { contentType: "text/html", upsert: true });
+    if (upHtml.error) { alert(upHtml.error.message); return null; }
+    const htmlUrl = supabase.storage.from("game-html").getPublicUrl(htmlPath).data.publicUrl + `?v=${Date.now()}`;
+
+    const { error } = await supabase.from("games").update({ title, tag, creator, icon_url: iconUrl, html_url: htmlUrl }).eq("id", editingGame.id);
+    if (error) { alert(error.message); return null; }
+    const savedId = editingGame.id;
+    htmlCache.set(savedId, html);
+    editingGame = null;
+    pendingIconBlob = null;
+    builderModal.classList.remove("open");
+    await fetchFeed();
+    openDetail(savedId);
+    return savedId;
+  }
+
   let iconUrl = "";
   if (pendingIconBlob) {
     const iconPath = `${stamp}.jpg`;
@@ -283,13 +376,12 @@ async function publishGame(htmlOverride = null, titleOverride = null, tagOverrid
     if (upIcon.error) { alert(upIcon.error.message); return null; }
     iconUrl = supabase.storage.from("game-icons").getPublicUrl(iconPath).data.publicUrl;
   }
-
   const htmlPath = `${stamp}.html`;
   const upHtml = await supabase.storage.from("game-html").upload(htmlPath, htmlBlob, { contentType: "text/html" });
   if (upHtml.error) { alert(upHtml.error.message); return null; }
   const htmlUrl = supabase.storage.from("game-html").getPublicUrl(htmlPath).data.publicUrl;
 
-  const { data, error } = await supabase.from("games").insert({ title, tag, creator, icon_url: iconUrl, html_url: htmlUrl }).select().single();
+  const { data, error } = await supabase.from("games").insert({ title, tag, creator, icon_url: iconUrl, html_url: htmlUrl, owner_id: currentUser.id }).select().single();
   if (error) { alert(error.message); return null; }
 
   htmlCache.set(data.id, html);
@@ -299,10 +391,27 @@ async function publishGame(htmlOverride = null, titleOverride = null, tagOverrid
   return data.id;
 }
 
+async function deleteSelectedGame() {
+  const g = games.find(x => x.id === selectedId);
+  if (!g || !currentUser || g.owner_id !== currentUser.id) return;
+  if (!confirm(`Delete "${g.title}" permanently?`)) return;
+
+  const htmlPath = storagePathFromUrl(g.html_url, "game-html");
+  if (htmlPath) await supabase.storage.from("game-html").remove([htmlPath]);
+  const iconPath = storagePathFromUrl(g.icon_url, "game-icons");
+  if (iconPath) await supabase.storage.from("game-icons").remove([iconPath]);
+
+  const { error } = await supabase.from("games").delete().eq("id", g.id);
+  if (error) { alert(error.message); return; }
+  htmlCache.delete(g.id);
+  selectedId = null;
+  await fetchFeed();
+}
+
 async function launchGame(id, fullScreen) {
   const g = games.find(x => x.id === id);
   if (!g) return;
-  let html = g._inlineHtml || htmlCache.get(g.id);
+  let html = htmlCache.get(g.id);
   if (!html && g.html_url) {
     const res = await fetch(g.html_url);
     html = await res.text();
@@ -316,44 +425,46 @@ async function launchGame(id, fullScreen) {
   runnerView.classList.add("open");
   runnerFrame.srcdoc = html;
   if (fullScreen && runnerView.requestFullscreen) runnerView.requestFullscreen().catch(() => {});
-  if (supabase && !g._inlineHtml) {
-    await supabase.rpc?.("increment_plays", { gid: g.id }).catch(() => {});
-  }
+  if (supabase) await supabase.rpc?.("increment_plays", { gid: g.id }).catch(() => {});
 }
 
+// Auth events
+authBtn.onclick = async () => {
+  if (currentUser) {
+    await supabase.auth.signOut();
+    return;
+  }
+  document.getElementById("a-status").textContent = "";
+  authModal.classList.add("open");
+};
+document.getElementById("a-close").onclick = () => authModal.classList.remove("open");
+document.getElementById("a-signin").onclick = async () => {
+  const email = document.getElementById("a-email").value.trim();
+  const password = document.getElementById("a-pass").value;
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) { document.getElementById("a-status").textContent = error.message; return; }
+  authModal.classList.remove("open");
+};
+document.getElementById("a-signup").onclick = async () => {
+  const email = document.getElementById("a-email").value.trim();
+  const password = document.getElementById("a-pass").value;
+  const { error } = await supabase.auth.signUp({ email, password });
+  if (error) { document.getElementById("a-status").textContent = error.message; return; }
+  document.getElementById("a-status").textContent = "Account created! If signed in, close this modal.";
+  const { data } = await supabase.auth.getSession();
+  if (data?.session?.user) authModal.classList.remove("open");
+};
+
 document.getElementById("refresh-btn").onclick = fetchFeed;
-document.getElementById("plus-btn").onclick = () => { applyTemplate(); builderModal.classList.add("open"); };
-document.getElementById("b-close").onclick = () => builderModal.classList.remove("open");
-document.getElementById("b-save").onclick = () => publishGame();
-document.getElementById("b-save-run").onclick = async () => { const id = await publishGame(); if (id) launchGame(id, false); };
+document.getElementById("plus-btn").onclick = () => openEditor(null);
+document.getElementById("b-close").onclick = () => { editingGame = null; builderModal.classList.remove("open"); };
+document.getElementById("b-save").onclick = () => saveGame();
+document.getElementById("b-save-run").onclick = async () => { const id = await saveGame(); if (id) launchGame(id, false); };
 document.getElementById("d-back").onclick = renderFeed;
 document.getElementById("d-play-norm").onclick = () => launchGame(selectedId, false);
 document.getElementById("d-play-full").onclick = () => launchGame(selectedId, true);
-document.getElementById("d-export").onclick = async () => {
-  const g = games.find(x => x.id === selectedId);
-  if (!g) return;
-  const html = g._inlineHtml || htmlCache.get(g.id) || (g.html_url ? await (await fetch(g.html_url)).text() : "");
-  const blob = new Blob([JSON.stringify({ title: g.title, tag: g.tag, creator: g.creator, html }, null, 2)], { type: "application/json" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = `${g.title.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "cartridge"}.json`;
-  a.click();
-};
-
-const importFile = document.getElementById("import-file");
-document.getElementById("import-btn").onclick = () => importFile.click();
-importFile.onchange = async () => {
-  const file = importFile.files[0];
-  if (!file) return;
-  const text = await file.text();
-  if (file.name.endsWith(".json")) {
-    const obj = JSON.parse(text);
-    if (obj?.html) await publishGame(obj.html, obj.title, obj.tag);
-  } else {
-    await publishGame(text, file.name.replace(/\.html?$/i, ""), "Imported HTML");
-  }
-  importFile.value = "";
-};
+document.getElementById("d-edit").onclick = () => openEditor(games.find(x => x.id === selectedId));
+document.getElementById("d-delete").onclick = deleteSelectedGame;
 
 document.getElementById("r-toggle-fs").onclick = () => {
   const isFull = runnerView.classList.toggle("fullscreen-mode");
@@ -379,6 +490,7 @@ window.addEventListener("message", (e) => {
   }
 });
 
+initAuth();
 fetchFeed();
 </script>
 </body>
