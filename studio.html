@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
   <title>Cartridge Forge · Studio</title>
-  <link rel="stylesheet" href="./css/style.css" />
+  <link rel="stylesheet" href="./css/style.css?v=4" />
 </head>
 <body>
   <div class="app">
@@ -22,7 +22,7 @@
 
     <main class="container">
       <div class="panel">
-        <h2 id="s-heading" style="color:#f5e5ba;font-size:16px;">CREATE GAME</h2>
+        <h2 id="s-heading" style="font-size:16px;">CREATE GAME</h2>
         <div id="s-error" class="error-box hidden"></div>
 
         <div class="grid-2">
@@ -33,7 +33,7 @@
         <div class="grid-2">
           <label>TAG / CONTROLS <input id="s-tag" type="text" maxlength="80" placeholder="e.g. Canvas · Tap to survive" /></label>
           <label>
-            <span id="s-icon-label">GAME ICON (REQUIRED, &lt;= 100 KB)</span>
+            <span id="s-icon-label">GAME ICON (REQUIRED · 16:10 · 480×300 PX · &lt;= 100 KB)</span>
             <input id="s-icon-file" type="file" accept="image/png,image/jpeg,image/webp" />
           </label>
         </div>
@@ -53,6 +53,22 @@
     </main>
   </div>
 
+  <div id="crop-modal" class="modal-bg">
+    <div class="panel narrow">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong>CROP ICON (16:10 · 480×300)</strong>
+        <button id="c-cancel" type="button">CANCEL</button>
+      </div>
+      <div class="crop-stage" id="c-stage">
+        <canvas id="c-canvas" width="480" height="300"></canvas>
+      </div>
+      <label>ZOOM <input id="c-zoom" type="range" min="1" max="3" step="0.05" value="1" /></label>
+      <div class="row">
+        <button id="c-apply" class="primary" type="button">USE CROPPED ICON</button>
+      </div>
+    </div>
+  </div>
+
 <script type="module">
 import {
   supabase,
@@ -61,7 +77,11 @@ import {
   isGameOwner,
   storagePathFromUrl,
 } from "./js/supabase.js";
-import { prepareIconBlob, validateGamePayload } from "./js/validators.js";
+import {
+  ALLOWED_ICON_TYPES,
+  renderCroppedIconBlob,
+  validateGamePayload,
+} from "./js/validators.js";
 
 const TEMPLATES = [
   {
@@ -94,9 +114,19 @@ const iconInput = document.getElementById("s-icon-file");
 const iconLabel = document.getElementById("s-icon-label");
 const htmlInput = document.getElementById("s-html");
 
+const cropModal = document.getElementById("crop-modal");
+const cropCanvas = document.getElementById("c-canvas");
+const cropCtx = cropCanvas.getContext("2d");
+const cropZoom = document.getElementById("c-zoom");
+const cropStage = document.getElementById("c-stage");
+
 let currentUser = null;
 let editingGame = null;
 let pendingIconBlob = null;
+let cropImg = null;
+let cropSourceUrl = "";
+let cropState = { zoom: 1, offsetX: 0, offsetY: 0 };
+let dragStart = null;
 
 function showErrors(list) {
   if (!list || !list.length) {
@@ -107,6 +137,68 @@ function showErrors(list) {
   errorBox.textContent = Array.isArray(list) ? list.join("\n") : String(list);
   errorBox.classList.remove("hidden");
 }
+
+function clearCropSource() {
+  if (cropSourceUrl) {
+    URL.revokeObjectURL(cropSourceUrl);
+    cropSourceUrl = "";
+  }
+  cropImg = null;
+  dragStart = null;
+}
+
+function drawCropPreview() {
+  if (!cropImg) return;
+  const w = cropCanvas.width;
+  const h = cropCanvas.height;
+  const imgW = cropImg.naturalWidth || cropImg.width;
+  const imgH = cropImg.naturalHeight || cropImg.height;
+  const scale = Math.max(w / imgW, h / imgH) * cropState.zoom;
+  const drawW = imgW * scale;
+  const drawH = imgH * scale;
+  const dx = (w - drawW) / 2 + cropState.offsetX * w;
+  const dy = (h - drawH) / 2 + cropState.offsetY * h;
+  cropCtx.fillStyle = "#ffffff";
+  cropCtx.fillRect(0, 0, w, h);
+  cropCtx.drawImage(cropImg, dx, dy, drawW, drawH);
+}
+
+cropStage.onpointerdown = (e) => {
+  dragStart = { x: e.clientX, y: e.clientY, ox: cropState.offsetX, oy: cropState.offsetY };
+  cropStage.setPointerCapture(e.pointerId);
+};
+cropStage.onpointermove = (e) => {
+  if (!dragStart) return;
+  const rect = cropStage.getBoundingClientRect();
+  cropState.offsetX = dragStart.ox + (e.clientX - dragStart.x) / rect.width;
+  cropState.offsetY = dragStart.oy + (e.clientY - dragStart.y) / rect.height;
+  drawCropPreview();
+};
+cropStage.onpointerup = () => { dragStart = null; };
+cropZoom.oninput = () => {
+  cropState.zoom = Number(cropZoom.value);
+  drawCropPreview();
+};
+
+document.getElementById("c-cancel").onclick = () => {
+  cropModal.classList.remove("open");
+  clearCropSource();
+  iconInput.value = "";
+};
+
+document.getElementById("c-apply").onclick = async () => {
+  if (!cropImg) return;
+  showErrors([]);
+  const res = await renderCroppedIconBlob(cropImg, cropState);
+  if (!res.ok) {
+    showErrors([res.error]);
+    return;
+  }
+  pendingIconBlob = res.blob;
+  statusEl.textContent = "Cropped 16:10 icon ready.";
+  cropModal.classList.remove("open");
+  clearCropSource();
+};
 
 TEMPLATES.forEach((t, i) => {
   const opt = document.createElement("option");
@@ -125,17 +217,30 @@ templateSel.onchange = applyTemplate;
 
 iconInput.onchange = async (e) => {
   pendingIconBlob = null;
+  clearCropSource();
   showErrors([]);
   const file = e.target.files[0];
   if (!file) return;
-  const res = await prepareIconBlob(file);
-  if (!res.ok) {
-    showErrors([res.error]);
-    e.target.value = "";
+  if (!ALLOWED_ICON_TYPES.includes(file.type)) {
+    showErrors(["Icon must be PNG, JPEG, or WebP."]);
+    iconInput.value = "";
     return;
   }
-  pendingIconBlob = res.blob;
-  statusEl.textContent = "Icon ready.";
+  try {
+    cropSourceUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.src = cropSourceUrl;
+    await img.decode();
+    cropImg = img;
+    cropState = { zoom: 1, offsetX: 0, offsetY: 0 };
+    cropZoom.value = "1";
+    drawCropPreview();
+    cropModal.classList.add("open");
+  } catch (_) {
+    clearCropSource();
+    showErrors(["Icon file is corrupted or unreadable."]);
+    iconInput.value = "";
+  }
 };
 
 async function initMode() {
@@ -151,17 +256,17 @@ async function initMode() {
     headingEl.textContent = "CREATE GAME";
     document.getElementById("nav-title").textContent = "CREATE GAME";
     submitBtn.textContent = "PUBLISH GAME";
+    iconLabel.textContent = "GAME ICON (REQUIRED · 16:10 · 480×300 PX · <= 100 KB)";
     templateWrap.classList.remove("hidden");
     creatorInput.value = currentUser.email?.split("@")[0] || "creator";
     applyTemplate();
     return;
   }
 
-  // Edit mode
   headingEl.textContent = "EDIT GAME";
   document.getElementById("nav-title").textContent = "EDIT GAME";
   submitBtn.textContent = "SAVE CHANGES";
-  iconLabel.textContent = "REPLACE GAME ICON (OPTIONAL, <= 100 KB)";
+  iconLabel.textContent = "REPLACE GAME ICON (OPTIONAL · 16:10 · 480×300 PX · <= 100 KB)";
   templateWrap.classList.add("hidden");
 
   const { data, error } = await supabase.from("games").select("*").eq("id", editId).single();
@@ -248,7 +353,6 @@ submitBtn.onclick = async () => {
       return;
     }
 
-    // Create new game
     const iconPath = `${stamp}.jpg`;
     const upIcon = await supabase.storage
       .from("game-icons")
