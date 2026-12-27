@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Cartridge Forge · Profile</title>
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand-group">
+        <button id="nav-back" type="button">BACK</button>
+        <button id="nav-home" type="button">HOME</button>
+        <strong id="nav-title">PROFILE</strong>
+      </div>
+      <div class="hdr-actions">
+        <button id="nav-auth" type="button">SIGN IN</button>
+        <button id="nav-plus" class="primary icon-btn" type="button" title="Create Game">+</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <div class="panel">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+          <div>
+            <h2 style="color:#f5e5ba;font-size:16px;">DASHBOARD</h2>
+            <div id="p-email" class="status-note" style="margin-top:4px;">Checking account...</div>
+          </div>
+          <a href="./studio.html" class="btn primary">CREATE GAME</a>
+        </div>
+      </div>
+
+      <div id="p-error" class="error-box hidden"></div>
+      <div id="p-grid" class="feed-grid"></div>
+    </main>
+  </div>
+
+<script type="module">
+import {
+  supabase,
+  mountChrome,
+  requireAuth,
+  escapeHtml,
+  iconHtml,
+  loadRecords,
+} from "./js/supabase.js";
+
+const pEmail = document.getElementById("p-email");
+const pError = document.getElementById("p-error");
+const pGrid = document.getElementById("p-grid");
+
+let currentUser = null;
+
+function showError(msg) {
+  pError.textContent = msg;
+  pError.classList.toggle("hidden", !msg);
+}
+
+async function loadMyGames() {
+  showError("");
+  pGrid.innerHTML = "";
+  if (!currentUser) {
+    pEmail.textContent = "Not signed in.";
+    requireAuth((user) => {
+      currentUser = user;
+      loadMyGames();
+    }, "Sign in to view your Profile Dashboard.");
+    return;
+  }
+
+  pEmail.textContent = currentUser.email || currentUser.id;
+  if (!supabase) {
+    showError("Missing SUPABASE_ANON_KEY in js/supabase.js.");
+    return;
+  }
+
+  const { data, error } = await supabase
+    .from("games")
+    .select("*")
+    .eq("owner_id", currentUser.id)
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    showError(error.message);
+    return;
+  }
+
+  const myGames = data || [];
+  if (!myGames.length) {
+    pGrid.innerHTML = `<div class="panel"><div class="status-note">You haven't published any games yet. Tap CREATE GAME to start.</div></div>`;
+    return;
+  }
+
+  const records = loadRecords();
+  for (const g of myGames) {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML = `
+      <div class="card-top">
+        <div class="icon-box">${iconHtml(g)}</div>
+        <div class="card-meta">
+          <strong>${escapeHtml(g.title)}</strong>
+          <small>${escapeHtml(g.tag || "HTML Game")}</small>
+        </div>
+      </div>
+      <div class="card-foot">
+        <span>BEST: ${records[g.id] ?? 0}</span>
+        <span>PLAYS: ${g.plays ?? 0}</span>
+      </div>
+    `;
+    card.onclick = () => {
+      window.location.href = `./game.html?id=${encodeURIComponent(g.id)}`;
+    };
+    pGrid.appendChild(card);
+  }
+}
+
+currentUser = await mountChrome({
+  title: "PROFILE",
+  showBack: true,
+  onAuthChange: (user) => {
+    currentUser = user;
+    loadMyGames();
+  },
+});
+
+await loadMyGames();
+</script>
+</body>
+</html>
