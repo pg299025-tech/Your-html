@@ -49,6 +49,34 @@ export async function prepareIconBlob(file) {
   }
 }
 
+export async function renderCroppedIconBlob(sourceImg, { zoom = 1, offsetX = 0, offsetY = 0 }) {
+  const outW = 480;
+  const outH = 300;
+  const canvas = document.createElement("canvas");
+  canvas.width = outW;
+  canvas.height = outH;
+  const ctx = canvas.getContext("2d");
+
+  const imgW = sourceImg.naturalWidth || sourceImg.width;
+  const imgH = sourceImg.naturalHeight || sourceImg.height;
+  const baseScale = Math.max(outW / imgW, outH / imgH);
+  const drawW = imgW * baseScale * zoom;
+  const drawH = imgH * baseScale * zoom;
+
+  const dx = (outW - drawW) / 2 + offsetX * outW;
+  const dy = (outH - drawH) / 2 + offsetY * outH;
+
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, outW, outH);
+  ctx.drawImage(sourceImg, dx, dy, drawW, drawH);
+
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.84));
+  if (!blob) return { ok: false, error: "Could not render cropped icon." };
+  if (blob.size > MAX_ICON_BYTES) return { ok: false, error: "Cropped icon exceeds 100 KB. Zoom out or lower quality." };
+  return { ok: true, blob };
+}
+
+
 export function validateGamePayload({ title, tag, html, hasIcon, isEditing }) {
   const errors = [];
 
