@@ -3,246 +3,66 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-  <title>Cartridge Forge</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { height: 100%; background: #070709; color: #dcd5be; font-family: monospace; overflow: hidden; }
-    .app { height: 100%; display: grid; grid-template-rows: auto 1fr; }
-    header { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 16px; background: #0c0c10; border-bottom: 1px solid #26241d; }
-    header strong { letter-spacing: 2px; color: #f3dfb0; font-size: 14px; }
-    .hdr-actions { display: flex; gap: 8px; align-items: center; }
-    button { background: #141419; color: #e6dec5; border: 1px solid #3a3527; padding: 7px 11px; font-family: monospace; font-size: 12px; cursor: pointer; }
-    button:hover { border-color: #c89d54; }
-    button.primary { background: #2b200e; border-color: #c89d54; color: #ffe8b5; }
-    button.danger { background: #240f0f; border-color: #8c3535; color: #f5b5b5; }
-    #plus-btn { width: 34px; height: 34px; padding: 0; font-size: 18px; line-height: 1; display: grid; place-items: center; }
-    #feed-view { padding: 16px; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; align-content: start; }
-    .card { background: #0e0e13; border: 1px solid #26241d; padding: 12px; display: flex; flex-direction: column; gap: 10px; cursor: pointer; }
-    .card:hover { border-color: #c89d54; }
-    .card-top { display: flex; gap: 10px; align-items: center; }
-    .icon-box { width: 46px; height: 46px; border: 1px solid #333026; background: #050507; display: grid; place-items: center; overflow: hidden; flex-shrink: 0; font-size: 16px; color: #e2be76; }
-    .icon-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .card-meta { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-    .card-meta strong { font-size: 13px; color: #f5e5ba; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .card-meta small { font-size: 11px; opacity: 0.72; }
-    .card-foot { display: flex; justify-content: space-between; font-size: 11px; color: #b7ad8e; border-top: 1px solid #1b1a15; padding-top: 8px; }
-    #detail-view { display: none; padding: 20px; overflow-y: auto; max-width: 720px; width: 100%; margin: 0 auto; flex-direction: column; gap: 14px; }
-    #detail-view.open { display: flex; }
-    .detail-head { display: flex; gap: 14px; align-items: center; }
-    .detail-head .icon-box { width: 68px; height: 68px; }
-    .row { display: flex; flex-wrap: wrap; gap: 8px; }
-    .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.86); z-index: 25; padding: 16px; overflow-y: auto; }
-    .modal-bg.open { display: flex; justify-content: center; align-items: flex-start; }
-    .panel { width: 100%; max-width: 780px; background: #0d0d12; border: 1px solid #3c3626; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
-    .panel.narrow { max-width: 380px; margin-top: 40px; }
-    label { font-size: 11px; color: #c7be9f; display: flex; flex-direction: column; gap: 4px; }
-    input, select, textarea { width: 100%; background: #060608; color: #ece5cf; border: 1px solid #2e2b22; padding: 8px; font-family: monospace; font-size: 12px; }
-    textarea { min-height: 240px; resize: vertical; line-height: 1.4; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    #runner-view { display: none; position: fixed; inset: 0; background: #000; z-index: 40; flex-direction: column; }
-    #runner-view.open { display: flex; }
-    #runner-bar { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; background: rgba(10, 10, 14, 0.92); border-bottom: 1px solid #26241d; font-size: 11px; }
-    #runner-stage { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; background: #000; overflow: hidden; }
-    #runner-view.fullscreen-mode #runner-bar { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); border: 1px solid #443d2c; gap: 10px; opacity: 0.85; z-index: 45; }
-    #runner-frame { width: 100%; height: 100%; border: 0; background: #000; }
-    .hidden { display: none !important; }
-  </style>
+  <title>Cartridge Forge · Feed</title>
+  <link rel="stylesheet" href="./css/style.css" />
 </head>
 <body>
   <div class="app">
     <header>
-      <div>
-        <strong>CARTRIDGE FORGE</strong>
-        <span id="feed-count" style="font-size:11px;opacity:.7;margin-left:8px;">0 GAMES</span>
+      <div class="brand-group">
+        <button id="nav-back" type="button" class="hidden">BACK</button>
+        <button id="nav-home" type="button">HOME</button>
+        <strong id="nav-title">CARTRIDGE FORGE</strong>
+        <span id="feed-count" class="status-note">0 GAMES</span>
       </div>
       <div class="hdr-actions">
         <button id="refresh-btn" type="button">SYNC</button>
-        <button id="auth-btn" type="button">SIGN IN</button>
-        <button id="plus-btn" class="primary" type="button" title="New HTML Game">+</button>
+        <a id="nav-profile" href="./profile.html" class="btn">PROFILE</a>
+        <button id="nav-auth" type="button">SIGN IN</button>
+        <button id="nav-plus" class="primary icon-btn" type="button" title="Create Game">+</button>
       </div>
     </header>
 
-    <main id="feed-view"></main>
-
-    <section id="detail-view">
-      <div class="detail-head">
-        <div id="d-icon" class="icon-box"></div>
-        <div>
-          <h2 id="d-title" style="color:#f5e5ba;font-size:18px;"></h2>
-          <div id="d-tag" style="font-size:12px;opacity:.75;margin-top:4px;"></div>
-          <div id="d-record" style="font-size:12px;color:#e2be76;margin-top:4px;"></div>
-        </div>
-      </div>
-      <div class="row">
-        <button id="d-play-norm" class="primary" type="button">PLAY (NORMAL)</button>
-        <button id="d-play-full" type="button">PLAY (FULL SCREEN)</button>
-        <button id="d-edit" class="hidden" type="button">EDIT</button>
-        <button id="d-delete" class="danger hidden" type="button">DELETE</button>
-        <button id="d-back" type="button">BACK TO FEED</button>
-      </div>
-    </section>
-  </div>
-
-  <!-- Auth Modal -->
-  <div id="auth-modal" class="modal-bg">
-    <div class="panel narrow">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <strong style="color:#f3dfb0;">ACCOUNT</strong>
-        <button id="a-close" type="button">CLOSE</button>
-      </div>
-      <div id="a-status" style="font-size:11px;color:#e2be76;"></div>
-      <label>EMAIL <input id="a-email" type="email" placeholder="you@example.com" /></label>
-      <label>PASSWORD <input id="a-pass" type="password" placeholder="Min 6 characters" /></label>
-      <div class="row">
-        <button id="a-signin" class="primary" type="button">SIGN IN</button>
-        <button id="a-signup" type="button">CREATE ACCOUNT</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Builder / Editor Modal -->
-  <div id="builder-modal" class="modal-bg">
-    <div class="panel">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <strong id="b-heading" style="color:#f3dfb0;">PUBLISH HTML GAME</strong>
-        <button id="b-close" type="button">CLOSE</button>
-      </div>
-      <div class="grid-2">
-        <label id="b-template-wrap">TEMPLATE <select id="b-template"></select></label>
-        <label>GAME TITLE <input id="b-title" type="text" maxlength="80" placeholder="e.g. Hallway Flare" /></label>
-      </div>
-      <div class="grid-2">
-        <label>TAG / CONTROLS <input id="b-tag" type="text" maxlength="80" placeholder="e.g. Canvas · Tap to survive" /></label>
-        <label>GAME ICON (<= 100 KB) <input id="b-icon-file" type="file" accept="image/png,image/jpeg,image/webp" /></label>
-      </div>
-      <label>
-        CREATOR HANDLE <input id="b-creator" type="text" maxlength="32" placeholder="e.g. player_one" />
-      </label>
-      <label>
-        HTML CODE (<= 500 KB · reports score via window.parent.postMessage({ type: "RECORD", score }, "*"))
-        <textarea id="b-html" spellcheck="false"></textarea>
-      </label>
-      <div class="row">
-        <button id="b-save" class="primary" type="button">PUBLISH TO FEED</button>
-        <button id="b-save-run" type="button">SAVE & RUN</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Runner View -->
-  <div id="runner-view">
-    <div id="runner-bar">
-      <span id="r-title">RUNNING</span>
-      <div class="row">
-        <button id="r-toggle-fs" type="button">FULL SCREEN</button>
-        <button id="r-exit" type="button">EXIT</button>
-      </div>
-    </div>
-    <div id="runner-stage">
-      <iframe id="runner-frame" sandbox="allow-scripts"></iframe>
-    </div>
+    <main class="container">
+      <div id="feed-error" class="error-box hidden"></div>
+      <div id="feed-grid" class="feed-grid"></div>
+    </main>
   </div>
 
 <script type="module">
-import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import {
+  supabase,
+  mountChrome,
+  escapeHtml,
+  iconHtml,
+  loadRecords,
+  isGameOwner,
+} from "./js/supabase.js";
 
-// Fill these two values from Supabase -> Project Settings -> API Keys (publishable/anon key only).
-const SUPABASE_URL = "https://phmjgvwypjesqjkvfbfu.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_d0lYJkxF-6cCxjEYctAD1g_qsSTE6P4";
-const MAX_HTML_BYTES = 500 * 1024;
-const MAX_ICON_BYTES = 100 * 1024;
-const RECORDS_KEY = "cartridge_records_v1";
-
-const supabase = (SUPABASE_URL && SUPABASE_ANON_KEY && !SUPABASE_ANON_KEY.startsWith("YOUR_"))
-  ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-  : null;
-
-const TEMPLATES = [
-  {
-    name: "Flare Reflex (Canvas)",
-    title: "Flare Reflex",
-    tag: "Tap / Space before red peaks",
-    html: `<!doctype html><html><body style="margin:0;background:#050507;color:#e6dec5;font-family:monospace;overflow:hidden;"><canvas id="c"></canvas><script>const c=document.getElementById("c"),ctx=c.getContext("2d");let w,h,t=0,s=0,b=0,f=0;function r(){w=c.width=innerWidth;h=c.height=innerHeight}addEventListener("resize",r);r();function hit(){const ring=Math.abs(Math.sin(t*2.2));if(ring<0.32){s++;b=Math.max(b,s);f=1;parent.postMessage({type:"RECORD",score:b},"*")}else{s=0;f=-0.6}}addEventListener("pointerdown",hit);addEventListener("keydown",e=>{if(e.code==="Space")hit()});function loop(){t+=0.016;f*=0.92;ctx.fillStyle=f>0?\`rgba(220,170,70,\${f*0.25})\`:f<0?\`rgba(160,20,20,\${-f*0.35})\`:"#050507";ctx.fillRect(0,0,w,h);ctx.strokeStyle="#f2dfb0";ctx.lineWidth=4;ctx.beginPath();ctx.arc(w/2,h/2,30+Math.abs(Math.sin(t*2.2))*Math.min(w,h)*0.32,0,Math.PI*2);ctx.stroke();ctx.fillStyle="#e6dec5";ctx.font="16px monospace";ctx.fillText(\`STREAK:\${s} BEST:\${b}\`,16,28);requestAnimationFrame(loop)}loop();<\/script></body></html>`
-  },
-  {
-    name: "Blank HTML Shell",
-    title: "Untitled Micro Game",
-    tag: "Custom HTML",
-    html: `<!doctype html><html><body style="margin:0;background:#09090b;color:#e6dec5;font-family:monospace;display:grid;place-items:center;height:100vh;"><button onclick="parent.postMessage({type:'RECORD',score:1},'*')">SEND RECORD +1</button></body></html>`
-  }
-];
+const feedCount = document.getElementById("feed-count");
+const feedGrid = document.getElementById("feed-grid");
+const feedError = document.getElementById("feed-error");
 
 let currentUser = null;
 let games = [];
-const htmlCache = new Map();
-let selectedId = null;
-let editingGame = null;
-let pendingIconBlob = null;
-let activeRunId = null;
 
-const feedView = document.getElementById("feed-view");
-const detailView = document.getElementById("detail-view");
-const feedCount = document.getElementById("feed-count");
-const authBtn = document.getElementById("auth-btn");
-const authModal = document.getElementById("auth-modal");
-const builderModal = document.getElementById("builder-modal");
-const runnerView = document.getElementById("runner-view");
-const runnerFrame = document.getElementById("runner-frame");
-
-function loadRecords() {
-  try { return JSON.parse(localStorage.getItem(RECORDS_KEY) || "{}"); } catch (_) { return {}; }
-}
-function saveRecord(id, score) {
-  const rec = loadRecords();
-  if (score > (rec[id] ?? 0)) { rec[id] = score; localStorage.setItem(RECORDS_KEY, JSON.stringify(rec)); }
-  return rec[id] ?? 0;
-}
-function safeIconUrl(url) { return /^https:\/\//i.test(url || "") ? url : ""; }
-function escapeHtml(s) {
-  return String(s || "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
-}
-function iconHtml(game) {
-  const safe = safeIconUrl(game.icon_url);
-  if (safe) return `<img src="${escapeHtml(safe)}" alt="" />`;
-  return escapeHtml((game.title || "?").slice(0, 2).toUpperCase());
-}
-function storagePathFromUrl(url, bucket) {
-  const marker = `/storage/v1/object/public/${bucket}/`;
-  const idx = (url || "").indexOf(marker);
-  return idx >= 0 ? url.slice(idx + marker.length).split("?")[0] : null;
-}
-
-function updateAuthUI() {
-  authBtn.textContent = currentUser ? "SIGN OUT" : "SIGN IN";
-  if (detailView.classList.contains("open") && selectedId) openDetail(selectedId);
-}
-
-async function initAuth() {
-  if (!supabase) return;
-  const { data } = await supabase.auth.getSession();
-  currentUser = data?.session?.user || null;
-  updateAuthUI();
-  supabase.auth.onAuthStateChange((_event, session) => {
-    currentUser = session?.user || null;
-    updateAuthUI();
-  });
-}
-
-async function fetchFeed() {
-  if (!supabase) { feedCount.textContent = "NO KEYS"; return; }
-  const { data, error } = await supabase.from("games").select("*").eq("approved", true).order("created_at", { ascending: false }).limit(60);
-  if (error) { feedCount.textContent = "SYNC ERR"; return; }
-  games = data || [];
-  renderFeed();
+function showError(msg) {
+  feedError.textContent = msg;
+  feedError.classList.toggle("hidden", !msg);
 }
 
 function renderFeed() {
-  detailView.classList.remove("open");
-  feedView.classList.remove("hidden");
   const records = loadRecords();
   feedCount.textContent = `${games.length} GAMES`;
-  feedView.innerHTML = "";
+  feedGrid.innerHTML = "";
+
+  if (!games.length) {
+    feedGrid.innerHTML = `<div class="panel"><div class="status-note">No games published yet. Tap + to create the first one.</div></div>`;
+    return;
+  }
+
   for (const g of games) {
+    const owned = isGameOwner(currentUser, g);
     const card = document.createElement("div");
     card.className = "card";
     card.innerHTML = `
@@ -255,243 +75,51 @@ function renderFeed() {
       </div>
       <div class="card-foot">
         <span>BEST: ${records[g.id] ?? 0}</span>
-        <span>PLAYS: ${g.plays ?? 0}</span>
+        <span>${owned ? "YOUR GAME" : `PLAYS: ${g.plays ?? 0}`}</span>
       </div>
     `;
-    card.onclick = () => openDetail(g.id);
-    feedView.appendChild(card);
+    card.onclick = () => {
+      window.location.href = `./game.html?id=${encodeURIComponent(g.id)}`;
+    };
+    feedGrid.appendChild(card);
   }
 }
 
-function openDetail(id) {
-  const g = games.find(x => x.id === id);
-  if (!g) return;
-  selectedId = g.id;
-  feedView.classList.add("hidden");
-  detailView.classList.add("open");
-  document.getElementById("d-icon").innerHTML = iconHtml(g);
-  document.getElementById("d-title").textContent = g.title;
-  document.getElementById("d-tag").textContent = `${g.tag || "HTML Game"} · by ${g.creator || "anon"} · ${g.plays ?? 0} plays`;
-  document.getElementById("d-record").textContent = `YOUR RECORD: ${loadRecords()[g.id] ?? 0}`;
-  const isOwner = Boolean(currentUser && g.owner_id && g.owner_id === currentUser.id);
-  document.getElementById("d-edit").classList.toggle("hidden", !isOwner);
-  document.getElementById("d-delete").classList.toggle("hidden", !isOwner);
-}
-
-const bTemplate = document.getElementById("b-template");
-TEMPLATES.forEach((t, i) => {
-  const opt = document.createElement("option");
-  opt.value = i;
-  opt.textContent = t.name;
-  bTemplate.appendChild(opt);
-});
-function applyTemplate() {
-  const t = TEMPLATES[Number(bTemplate.value)] || TEMPLATES[0];
-  document.getElementById("b-title").value = t.title;
-  document.getElementById("b-tag").value = t.tag;
-  document.getElementById("b-html").value = t.html;
-}
-bTemplate.onchange = applyTemplate;
-
-document.getElementById("b-icon-file").onchange = async (e) => {
-  const file = e.target.files[0];
-  pendingIconBlob = null;
-  if (!file) return;
-  const img = new Image();
-  img.src = URL.createObjectURL(file);
-  await img.decode();
-  const c = document.createElement("canvas");
-  c.width = c.height = 96;
-  c.getContext("2d").drawImage(img, 0, 0, 96, 96);
-  const blob = await new Promise(res => c.toBlob(res, "image/jpeg", 0.8));
-  if (!blob || blob.size > MAX_ICON_BYTES) { alert("Icon must be <= 100 KB."); e.target.value = ""; return; }
-  pendingIconBlob = blob;
-};
-
-async function openEditor(game) {
-  if (!currentUser) { authModal.classList.add("open"); return; }
-  editingGame = game;
-  pendingIconBlob = null;
-  document.getElementById("b-icon-file").value = "";
-  document.getElementById("b-heading").textContent = game ? "EDIT GAME" : "PUBLISH HTML GAME";
-  document.getElementById("b-save").textContent = game ? "SAVE CHANGES" : "PUBLISH TO FEED";
-  document.getElementById("b-template-wrap").classList.toggle("hidden", Boolean(game));
-  if (game) {
-    document.getElementById("b-title").value = game.title || "";
-    document.getElementById("b-tag").value = game.tag || "";
-    document.getElementById("b-creator").value = game.creator || "";
-    let html = htmlCache.get(game.id);
-    if (!html && game.html_url) {
-      html = await (await fetch(game.html_url)).text();
-      htmlCache.set(game.id, html);
-    }
-    document.getElementById("b-html").value = html || "";
-  } else {
-    document.getElementById("b-creator").value = currentUser.email?.split("@")[0] || "creator";
-    applyTemplate();
-  }
-  builderModal.classList.add("open");
-}
-
-async function saveGame() {
-  if (!supabase || !currentUser) { authModal.classList.add("open"); return null; }
-  const title = document.getElementById("b-title").value.trim() || "Untitled Game";
-  const tag = document.getElementById("b-tag").value.trim() || "HTML Game";
-  const creator = (document.getElementById("b-creator").value || "anon").trim().slice(0, 32);
-  const html = document.getElementById("b-html").value;
-  const htmlBlob = new Blob([html], { type: "text/html" });
-  if (htmlBlob.size > MAX_HTML_BYTES) { alert("HTML exceeds 500 KB limit."); return null; }
-
-  const stamp = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
-
-  if (editingGame) {
-    let iconUrl = editingGame.icon_url || "";
-    if (pendingIconBlob) {
-      const iconPath = storagePathFromUrl(editingGame.icon_url, "game-icons") || `${stamp}.jpg`;
-      const upIcon = await supabase.storage.from("game-icons").upload(iconPath, pendingIconBlob, { contentType: "image/jpeg", upsert: true });
-      if (upIcon.error) { alert(upIcon.error.message); return null; }
-      iconUrl = supabase.storage.from("game-icons").getPublicUrl(iconPath).data.publicUrl + `?v=${Date.now()}`;
-    }
-    const htmlPath = storagePathFromUrl(editingGame.html_url, "game-html") || `${stamp}.html`;
-    const upHtml = await supabase.storage.from("game-html").upload(htmlPath, htmlBlob, { contentType: "text/html", upsert: true });
-    if (upHtml.error) { alert(upHtml.error.message); return null; }
-    const htmlUrl = supabase.storage.from("game-html").getPublicUrl(htmlPath).data.publicUrl + `?v=${Date.now()}`;
-
-    const { error } = await supabase.from("games").update({ title, tag, creator, icon_url: iconUrl, html_url: htmlUrl }).eq("id", editingGame.id);
-    if (error) { alert(error.message); return null; }
-    const savedId = editingGame.id;
-    htmlCache.set(savedId, html);
-    editingGame = null;
-    pendingIconBlob = null;
-    builderModal.classList.remove("open");
-    await fetchFeed();
-    openDetail(savedId);
-    return savedId;
-  }
-
-  let iconUrl = "";
-  if (pendingIconBlob) {
-    const iconPath = `${stamp}.jpg`;
-    const upIcon = await supabase.storage.from("game-icons").upload(iconPath, pendingIconBlob, { contentType: "image/jpeg" });
-    if (upIcon.error) { alert(upIcon.error.message); return null; }
-    iconUrl = supabase.storage.from("game-icons").getPublicUrl(iconPath).data.publicUrl;
-  }
-  const htmlPath = `${stamp}.html`;
-  const upHtml = await supabase.storage.from("game-html").upload(htmlPath, htmlBlob, { contentType: "text/html" });
-  if (upHtml.error) { alert(upHtml.error.message); return null; }
-  const htmlUrl = supabase.storage.from("game-html").getPublicUrl(htmlPath).data.publicUrl;
-
-  const { data, error } = await supabase.from("games").insert({ title, tag, creator, icon_url: iconUrl, html_url: htmlUrl, owner_id: currentUser.id }).select().single();
-  if (error) { alert(error.message); return null; }
-
-  htmlCache.set(data.id, html);
-  pendingIconBlob = null;
-  builderModal.classList.remove("open");
-  await fetchFeed();
-  return data.id;
-}
-
-async function deleteSelectedGame() {
-  const g = games.find(x => x.id === selectedId);
-  if (!g || !currentUser || g.owner_id !== currentUser.id) return;
-  if (!confirm(`Delete "${g.title}" permanently?`)) return;
-
-  const htmlPath = storagePathFromUrl(g.html_url, "game-html");
-  if (htmlPath) await supabase.storage.from("game-html").remove([htmlPath]);
-  const iconPath = storagePathFromUrl(g.icon_url, "game-icons");
-  if (iconPath) await supabase.storage.from("game-icons").remove([iconPath]);
-
-  const { error } = await supabase.from("games").delete().eq("id", g.id);
-  if (error) { alert(error.message); return; }
-  htmlCache.delete(g.id);
-  selectedId = null;
-  await fetchFeed();
-}
-
-async function launchGame(id, fullScreen) {
-  const g = games.find(x => x.id === id);
-  if (!g) return;
-  let html = htmlCache.get(g.id);
-  if (!html && g.html_url) {
-    const res = await fetch(g.html_url);
-    html = await res.text();
-    htmlCache.set(g.id, html);
-  }
-  if (!html) return;
-  activeRunId = g.id;
-  document.getElementById("r-title").textContent = g.title;
-  runnerView.classList.toggle("fullscreen-mode", fullScreen);
-  document.getElementById("r-toggle-fs").textContent = fullScreen ? "NORMAL" : "FULL SCREEN";
-  runnerView.classList.add("open");
-  runnerFrame.srcdoc = html;
-  if (fullScreen && runnerView.requestFullscreen) runnerView.requestFullscreen().catch(() => {});
-  if (supabase) await supabase.rpc?.("increment_plays", { gid: g.id }).catch(() => {});
-}
-
-// Auth events
-authBtn.onclick = async () => {
-  if (currentUser) {
-    await supabase.auth.signOut();
+async function fetchFeed() {
+  showError("");
+  if (!supabase) {
+    feedCount.textContent = "NO KEYS";
+    showError("Missing SUPABASE_ANON_KEY in js/supabase.js.");
     return;
   }
-  document.getElementById("a-status").textContent = "";
-  authModal.classList.add("open");
-};
-document.getElementById("a-close").onclick = () => authModal.classList.remove("open");
-document.getElementById("a-signin").onclick = async () => {
-  const email = document.getElementById("a-email").value.trim();
-  const password = document.getElementById("a-pass").value;
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) { document.getElementById("a-status").textContent = error.message; return; }
-  authModal.classList.remove("open");
-};
-document.getElementById("a-signup").onclick = async () => {
-  const email = document.getElementById("a-email").value.trim();
-  const password = document.getElementById("a-pass").value;
-  const { error } = await supabase.auth.signUp({ email, password });
-  if (error) { document.getElementById("a-status").textContent = error.message; return; }
-  document.getElementById("a-status").textContent = "Account created! If signed in, close this modal.";
-  const { data } = await supabase.auth.getSession();
-  if (data?.session?.user) authModal.classList.remove("open");
-};
+  const { data, error } = await supabase
+    .from("games")
+    .select("*")
+    .eq("approved", true)
+    .order("created_at", { ascending: false })
+    .limit(60);
+
+  if (error) {
+    feedCount.textContent = "SYNC ERR";
+    showError(error.message);
+    return;
+  }
+  games = data || [];
+  renderFeed();
+}
 
 document.getElementById("refresh-btn").onclick = fetchFeed;
-document.getElementById("plus-btn").onclick = () => openEditor(null);
-document.getElementById("b-close").onclick = () => { editingGame = null; builderModal.classList.remove("open"); };
-document.getElementById("b-save").onclick = () => saveGame();
-document.getElementById("b-save-run").onclick = async () => { const id = await saveGame(); if (id) launchGame(id, false); };
-document.getElementById("d-back").onclick = renderFeed;
-document.getElementById("d-play-norm").onclick = () => launchGame(selectedId, false);
-document.getElementById("d-play-full").onclick = () => launchGame(selectedId, true);
-document.getElementById("d-edit").onclick = () => openEditor(games.find(x => x.id === selectedId));
-document.getElementById("d-delete").onclick = deleteSelectedGame;
 
-document.getElementById("r-toggle-fs").onclick = () => {
-  const isFull = runnerView.classList.toggle("fullscreen-mode");
-  document.getElementById("r-toggle-fs").textContent = isFull ? "NORMAL" : "FULL SCREEN";
-  if (isFull && runnerView.requestFullscreen) runnerView.requestFullscreen().catch(() => {});
-  else if (!isFull && document.fullscreenElement) document.exitFullscreen().catch(() => {});
-};
-document.getElementById("r-exit").onclick = () => {
-  runnerFrame.srcdoc = "";
-  activeRunId = null;
-  runnerView.classList.remove("open", "fullscreen-mode");
-  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  if (selectedId) openDetail(selectedId);
-};
-
-window.addEventListener("message", (e) => {
-  if (e.source !== runnerFrame.contentWindow || !activeRunId) return;
-  const msg = e.data;
-  if (!msg || msg.type !== "RECORD" || typeof msg.score !== "number" || !Number.isFinite(msg.score)) return;
-  const best = saveRecord(activeRunId, Math.max(0, Math.floor(msg.score)));
-  if (detailView.classList.contains("open") && selectedId === activeRunId) {
-    document.getElementById("d-record").textContent = `YOUR RECORD: ${best}`;
-  }
+currentUser = await mountChrome({
+  title: "CARTRIDGE FORGE",
+  showBack: false,
+  onAuthChange: (user) => {
+    currentUser = user;
+    renderFeed();
+  },
 });
 
-initAuth();
-fetchFeed();
+await fetchFeed();
 </script>
 </body>
 </html>
