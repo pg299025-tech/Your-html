@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Cartridge Forge · Game</title>
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand-group">
+        <button id="nav-back" type="button">BACK</button>
+        <button id="nav-home" type="button">HOME</button>
+        <strong id="nav-title">GAME PAGE</strong>
+      </div>
+      <div class="hdr-actions">
+        <a id="nav-profile" href="./profile.html" class="btn">PROFILE</a>
+        <button id="nav-auth" type="button">SIGN IN</button>
+        <button id="nav-plus" class="primary icon-btn" type="button" title="Create Game">+</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <div id="g-error" class="error-box hidden"></div>
+      <div id="g-panel" class="panel hidden">
+        <div class="detail-head">
+          <div id="g-icon" class="icon-box"></div>
+          <div>
+            <h2 id="g-title" style="color:#f5e5ba;font-size:18px;"></h2>
+            <div id="g-meta" style="font-size:12px;opacity:.75;margin-top:4px;"></div>
+            <div id="g-record" class="status-note" style="margin-top:4px;"></div>
+          </div>
+        </div>
+        <div class="row">
+          <button id="play-norm" class="primary" type="button">PLAY (NORMAL)</button>
+          <button id="play-full" type="button">PLAY (FULL SCREEN)</button>
+          <a id="edit-btn" class="btn hidden" href="#">EDIT GAME</a>
+          <button id="delete-btn" class="danger hidden" type="button">DELETE</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div id="runner-view">
+    <div id="runner-bar">
+      <span id="r-title">RUNNING</span>
+      <div class="row">
+        <button id="r-toggle-fs" type="button">FULL SCREEN</button>
+        <button id="r-exit" type="button">EXIT</button>
+      </div>
+    </div>
+    <div id="runner-stage">
+      <iframe id="runner-frame" sandbox="allow-scripts"></iframe>
+    </div>
+  </div>
+
+<script type="module">
+import {
+  supabase,
+  mountChrome,
+  iconHtml,
+  loadRecords,
+  saveRecord,
+  isGameOwner,
+  storagePathFromUrl,
+} from "./js/supabase.js";
+
+const params = new URLSearchParams(window.location.search);
+const gameId = params.get("id");
+
+const errorBox = document.getElementById("g-error");
+const panel = document.getElementById("g-panel");
+const editBtn = document.getElementById("edit-btn");
+const deleteBtn = document.getElementById("delete-btn");
+const runnerView = document.getElementById("runner-view");
+const runnerFrame = document.getElementById("runner-frame");
+
+let currentUser = null;
+let game = null;
+let cachedHtml = "";
+
+function showError(msg) {
+  errorBox.textContent = msg;
+  errorBox.classList.toggle("hidden", !msg);
+}
+
+function updateOwnerControls() {
+  const owned = isGameOwner(currentUser, game);
+  editBtn.classList.toggle("hidden", !owned);
+  deleteBtn.classList.toggle("hidden", !owned);
+  if (owned) {
+    editBtn.href = `./studio.html?id=${encodeURIComponent(game.id)}`;
+  }
+}
+
+function renderGame() {
+  if (!game) return;
+  panel.classList.remove("hidden");
+  document.getElementById("g-icon").innerHTML = iconHtml(game);
+  document.getElementById("g-title").textContent = game.title || "Untitled";
+  document.getElementById("g-meta").textContent =
+    `${game.tag || "HTML Game"} · by ${game.creator || "anon"} · ${game.plays ?? 0} plays`;
+  document.getElementById("g-record").textContent =
+    `YOUR RECORD: ${loadRecords()[game.id] ?? 0}`;
+  updateOwnerControls();
+}
+
+async function loadGame() {
+  if (!gameId) {
+    showError("No game ID provided.");
+    return;
+  }
+  if (!supabase) {
+    showError("Missing SUPABASE_ANON_KEY in js/supabase.js.");
+    return;
+  }
+  const { data, error } = await supabase.from("games").select("*").eq("id", gameId).single();
+  if (error || !data) {
+    showError(error?.message || "Game not found.");
+    return;
+  }
+  game = data;
+  renderGame();
+}
+
+async function launch(fullScreen) {
+  if (!game) return;
+  if (!cachedHtml && game.html_url) {
+    try {
+      const res = await fetch(game.html_url);
+      cachedHtml = await res.text();
+    } catch (_) {
+      showError("Failed to load game HTML.");
+      return;
+    }
+  }
+  document.getElementById("r-title").textContent = game.title;
+  runnerView.classList.toggle("fullscreen-mode", fullScreen);
+  document.getElementById("r-toggle-fs").textContent = fullScreen ? "NORMAL" : "FULL SCREEN";
+  runnerView.classList.add("open");
+  runnerFrame.srcdoc = cachedHtml;
+  if (fullScreen && runnerView.requestFullscreen) {
+    runnerView.requestFullscreen().catch(() => {});
+  }
+  if (supabase) {
+    await supabase.rpc?.("increment_plays", { gid: game.id }).catch(() => {});
+  }
+}
+
+document.getElementById("play-norm").onclick = () => launch(false);
+document.getElementById("play-full").onclick = () => launch(true);
+
+document.getElementById("r-toggle-fs").onclick = () => {
+  const isFull = runnerView.classList.toggle("fullscreen-mode");
+  document.getElementById("r-toggle-fs").textContent = isFull ? "NORMAL" : "FULL SCREEN";
+  if (isFull && runnerView.requestFullscreen) runnerView.requestFullscreen().catch(() => {});
+  else if (!isFull && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+};
+
+document.getElementById("r-exit").onclick = () => {
+  runnerFrame.srcdoc = "";
+  runnerView.classList.remove("open", "fullscreen-mode");
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  renderGame();
+};
+
+deleteBtn.onclick = async () => {
+  if (!game || !isGameOwner(currentUser, game)) return;
+  if (!confirm(`Delete "${game.title}" permanently?`)) return;
+
+  const htmlPath = storagePathFromUrl(game.html_url, "game-html");
+  if (htmlPath) await supabase.storage.from("game-html").remove([htmlPath]);
+  const iconPath = storagePathFromUrl(game.icon_url, "game-icons");
+  if (iconPath) await supabase.storage.from("game-icons").remove([iconPath]);
+
+  const { error } = await supabase.from("games").delete().eq("id", game.id);
+  if (error) {
+    showError(error.message);
+    return;
+  }
+  window.location.href = "./profile.html";
+};
+
+window.addEventListener("message", (e) => {
+  if (e.source !== runnerFrame.contentWindow || !game) return;
+  const msg = e.data;
+  if (!msg || msg.type !== "RECORD" || typeof msg.score !== "number" || !Number.isFinite(msg.score)) return;
+  const best = saveRecord(game.id, Math.max(0, Math.floor(msg.score)));
+  document.getElementById("g-record").textContent = `YOUR RECORD: ${best}`;
+});
+
+currentUser = await mountChrome({
+  title: "GAME PAGE",
+  showBack: true,
+  onAuthChange: (user) => {
+    currentUser = user;
+    updateOwnerControls();
+  },
+});
+
+await loadGame();
+</script>
+</body>
+</html>
