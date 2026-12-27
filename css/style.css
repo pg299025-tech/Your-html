@@ -104,20 +104,22 @@ button.danger { background: var(--danger); border-color: var(--ink); color: #fff
 .card {
   position: relative;
   overflow: hidden;
-  aspect-ratio: 16 / 10;
+  display: flex;
+  flex-direction: column;
   border: 2.5px solid var(--ink);
   border-radius: 14px;
-  background: var(--subtle);
+  background: var(--bg);
   cursor: pointer;
 }
 
-.card:hover { opacity: 0.94; }
+.card:hover { background: var(--subtle); }
 
 .card-top {
-  position: relative;
   width: 100%;
-  height: 100%;
-  display: block;
+  aspect-ratio: 16 / 10;
+  border-bottom: 2.5px solid var(--ink);
+  background: var(--subtle);
+  overflow: hidden;
 }
 
 .icon-box {
@@ -128,7 +130,7 @@ button.danger { background: var(--danger); border-color: var(--ink); color: #fff
   display: grid;
   place-items: center;
   overflow: hidden;
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 800;
 }
 
@@ -139,38 +141,33 @@ button.danger { background: var(--danger); border-color: var(--ink); color: #fff
   display: block;
 }
 
-/* Minimal title overlay at bottom-left of the tile */
 .card-meta {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 22px 10px 8px;
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.72), transparent);
-  color: #ffffff;
+  padding: 10px 12px;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 3px;
   min-width: 0;
 }
 
 .card-meta strong {
   font-size: 14px;
   font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
+  color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .card-meta small {
-  font-size: 11px;
-  opacity: 0.88;
+  font-size: 12px;
+  color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+.card .card-foot { display: none; }
+
 
 /* Hide extra stats bar on feed tiles so only the image + title show */
 .card .card-foot { display: none; }
