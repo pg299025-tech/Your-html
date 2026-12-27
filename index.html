@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
   <title>Cartridge Forge · Feed</title>
-  <link rel="stylesheet" href="./css/style.css" />
+  <link rel="stylesheet" href="./css/style.css?v=4" />
 </head>
 <body>
   <div class="app">
@@ -16,7 +16,6 @@
         <span id="feed-count" class="status-note">0 GAMES</span>
       </div>
       <div class="hdr-actions">
-        <button id="refresh-btn" type="button">SYNC</button>
         <a id="nav-profile" href="./profile.html" class="btn">PROFILE</a>
         <button id="nav-auth" type="button">SIGN IN</button>
         <button id="nav-plus" class="primary icon-btn" type="button" title="Create Game">+</button>
@@ -34,16 +33,14 @@ import {
   supabase,
   mountChrome,
   escapeHtml,
+  safeIconUrl,
   iconHtml,
-  loadRecords,
-  isGameOwner,
 } from "./js/supabase.js";
 
 const feedCount = document.getElementById("feed-count");
 const feedGrid = document.getElementById("feed-grid");
 const feedError = document.getElementById("feed-error");
 
-let currentUser = null;
 let games = [];
 
 function showError(msg) {
@@ -51,31 +48,33 @@ function showError(msg) {
   feedError.classList.toggle("hidden", !msg);
 }
 
+function isCompleteGame(g) {
+  const title = (g?.title || "").trim();
+  const tag = (g?.tag || "").trim();
+  const icon = safeIconUrl(g?.icon_url);
+  const htmlUrl = /^https:\/\//i.test(g?.html_url || "");
+  return Boolean(title && tag && icon && htmlUrl);
+}
+
 function renderFeed() {
-  const records = loadRecords();
   feedCount.textContent = `${games.length} GAMES`;
   feedGrid.innerHTML = "";
 
   if (!games.length) {
-    feedGrid.innerHTML = `<div class="panel"><div class="status-note">No games published yet. Tap + to create the first one.</div></div>`;
+    feedGrid.innerHTML = `<div class="panel"><div class="status-note">No complete games published yet. Tap + to create one.</div></div>`;
     return;
   }
 
   for (const g of games) {
-    const owned = isGameOwner(currentUser, g);
     const card = document.createElement("div");
     card.className = "card";
     card.innerHTML = `
       <div class="card-top">
         <div class="icon-box">${iconHtml(g)}</div>
-        <div class="card-meta">
-          <strong>${escapeHtml(g.title)}</strong>
-          <small>${escapeHtml(g.tag || "HTML Game")} · ${escapeHtml(g.creator || "anon")}</small>
-        </div>
       </div>
-      <div class="card-foot">
-        <span>BEST: ${records[g.id] ?? 0}</span>
-        <span>${owned ? "YOUR GAME" : `PLAYS: ${g.plays ?? 0}`}</span>
+      <div class="card-meta">
+        <strong>${escapeHtml(g.title)}</strong>
+        <small>${escapeHtml(g.tag)}</small>
       </div>
     `;
     card.onclick = () => {
@@ -104,19 +103,16 @@ async function fetchFeed() {
     showError(error.message);
     return;
   }
-  games = data || [];
+  games = (data || []).filter(isCompleteGame);
   renderFeed();
 }
 
-document.getElementById("refresh-btn").onclick = fetchFeed;
+window.addEventListener("pageshow", fetchFeed);
 
-currentUser = await mountChrome({
+await mountChrome({
   title: "CARTRIDGE FORGE",
   showBack: false,
-  onAuthChange: (user) => {
-    currentUser = user;
-    renderFeed();
-  },
+  onAuthChange: () => renderFeed(),
 });
 
 await fetchFeed();
